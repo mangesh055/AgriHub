@@ -47,7 +47,7 @@ export class DiseaseService {
     // 1. Try FastAPI microservice via HTTP
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
 
       const endpoint = `${ML_SERVICE_URL}/api/v1/diagnose-disease`;
       const res = await fetch(endpoint, {
@@ -115,14 +115,20 @@ export class DiseaseService {
       }
     }
 
-    // 3. Fallback / Default response if ML execution couldn't run
-    const confidencePct = mlResult?.confidence_pct ?? 91.5;
-    const isHealthy = mlResult?.is_healthy ?? false;
-    const cropDetected = mlResult?.crop_detected || (crop !== 'auto' ? crop : 'Soybean (Glycine max)');
-    const diseaseName = mlResult?.disease_name || 'Cercospora Leaf Spot / Early Blight';
-    const severity: AlertSeverity = (mlResult?.severity as AlertSeverity) || (isHealthy ? 'LOW' : 'HIGH');
+    // 3. Fail explicitly instead of returning a silent hardcoded diagnosis
+    if (!mlResult) {
+      throw new Error(
+        'Crop disease ML inference service is unavailable. Ensure Python dependencies (torch, transformers, pillow) are installed or start services/ml/main.py on port 8000.'
+      );
+    }
+
+    const confidencePct = mlResult.confidence_pct;
+    const isHealthy = mlResult.is_healthy;
+    const cropDetected = mlResult.crop_detected;
+    const diseaseName = mlResult.disease_name;
+    const severity: AlertSeverity = (mlResult.severity as AlertSeverity) || (isHealthy ? 'LOW' : 'HIGH');
     const status: 'CONFIRMED' | 'UNCERTAIN' | 'LOW_QUALITY_IMAGE' =
-      mlResult?.status || (confidencePct >= 70 ? 'CONFIRMED' : 'UNCERTAIN');
+      mlResult.status || (confidencePct >= 70 ? 'CONFIRMED' : 'UNCERTAIN');
 
     return {
       id: randomUUID(),
@@ -135,28 +141,14 @@ export class DiseaseService {
       confidencePct,
       severity,
       status,
-      clinicalSymptoms: mlResult?.clinical_symptoms || [
-        'Concentric brown to black necrotic rings with yellow chlorotic margin on leaf lamina',
-        'Stomatal conductance reduction and localized premature defoliation'
-      ],
-      organicTreatments: mlResult?.organic_treatments || [
-        'Foliar spray of Neem Seed Kernel Extract (NSKE 5%) or 10,000 ppm cold-pressed Neem Oil @ 3ml/L',
-        'Foliar bio-control spray of Trichoderma harzianum or Pseudomonas fluorescens @ 5g/L'
-      ],
-      chemicalControls: mlResult?.chemical_controls || [
-        'Carbendazim 12% + Mancozeb 63% WP (Saaf) @ 2g per liter of water',
-        'Azoxystrobin 18.2% + Difenoconazole 11.4% SC (Amistar Top) @ 1ml per liter of water',
-        'Adhere strictly to labeled CIBRC dosage and observe a 14-day Pre-Harvest Interval (PHI)'
-      ],
-      preventionTips: mlResult?.prevention_tips || [
-        'Avoid excessive canopy density; maintain recommended row spacing for ventilation',
-        'Switch from overhead sprinkler to precision drip irrigation to prevent splash spore dispersal',
-        'Practice 2-year crop rotation with non-host crops (Maize or Sorghum)'
-      ],
-      disclaimer: mlResult?.disclaimer ||
-        'AI agronomic recommendation powered by HuggingFace ConvNeXt leaf analysis. Always cross-verify with your local Krishi Vigyan Kendra (KVK) or extension officer before mass chemical application.',
-      topCandidates: mlResult?.top_candidates || [],
-      modelSource: mlResult?.model_source || 'HuggingFace: ixrbhii/multicrop-disease-models',
+      clinicalSymptoms: mlResult.clinical_symptoms || [],
+      organicTreatments: mlResult.organic_treatments || [],
+      chemicalControls: mlResult.chemical_controls || [],
+      preventionTips: mlResult.prevention_tips || [],
+      disclaimer: mlResult.disclaimer ||
+        'AI agronomic recommendation powered by HuggingFace leaf analysis. Always cross-verify with your local Krishi Vigyan Kendra (KVK) or extension officer before mass chemical application.',
+      topCandidates: mlResult.top_candidates || [],
+      modelSource: mlResult.model_source || 'HuggingFace: gianlab/swin-tiny-patch4-window7-224-finetuned-plantdisease',
       createdAt: new Date().toISOString()
     };
   }

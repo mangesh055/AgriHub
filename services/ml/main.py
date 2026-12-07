@@ -42,7 +42,7 @@ def health_check():
     return {
         "status": "online",
         "service": "AgriHub ML Engine",
-        "vision_models": "HuggingFace ixrbhii/multicrop-disease-models",
+        "vision_models": "HuggingFace CLIP + Swin-Tiny + ViT Hybrid",
         "timestamp": datetime.datetime.utcnow().isoformat()
     }
 

@@ -41,20 +41,26 @@ cropRouter.post('/recommendations', async (req: Request, res: Response) => {
 
 // Disease Diagnosis
 cropRouter.post('/:cropCycleId/diagnose', async (req: Request, res: Response) => {
-  const { farmId, imageFileName, imageBase64, crop } = req.body;
-  const result = await DiseaseService.diagnose(
-    req.params.cropCycleId,
-    farmId || '33333333-3333-3333-3333-333333333333',
-    imageFileName || 'leaf_sample.jpg',
-    imageBase64,
-    crop || 'auto'
-  );
+  try {
+    const { farmId, imageFileName, imageBase64, crop } = req.body;
+    const result = await DiseaseService.diagnose(
+      req.params.cropCycleId,
+      farmId || '33333333-3333-3333-3333-333333333333',
+      imageFileName || 'leaf_sample.jpg',
+      imageBase64,
+      crop || 'auto'
+    );
 
-  const existing = store.diseaseDiagnoses.get(req.params.cropCycleId) || [];
-  existing.unshift(result);
-  store.diseaseDiagnoses.set(req.params.cropCycleId, existing);
+    const existing = store.diseaseDiagnoses.get(req.params.cropCycleId) || [];
+    existing.unshift(result);
+    store.diseaseDiagnoses.set(req.params.cropCycleId, existing);
 
-  return res.json(result);
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(503).json({
+      error: err?.message || 'Disease diagnosis inference failed.'
+    });
+  }
 });
 
 cropRouter.get('/:cropCycleId/diagnoses', (req: Request, res: Response) => {
