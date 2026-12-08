@@ -122,13 +122,20 @@ export class DiseaseService {
       );
     }
 
-    const confidencePct = mlResult.confidence_pct;
-    const isHealthy = mlResult.is_healthy;
-    const cropDetected = mlResult.crop_detected;
-    const diseaseName = mlResult.disease_name;
-    const severity: AlertSeverity = (mlResult.severity as AlertSeverity) || (isHealthy ? 'LOW' : 'HIGH');
-    const status: 'CONFIRMED' | 'UNCERTAIN' | 'LOW_QUALITY_IMAGE' =
-      mlResult.status || (confidencePct >= 70 ? 'CONFIRMED' : 'UNCERTAIN');
+    const isPlant = mlResult.is_plant !== false;
+    const isNonPlant = !isPlant || mlResult.status === 'NON_PLANT_IMAGE' || mlResult.status === 'IRRELEVANT_IMAGE';
+
+    const confidencePct = isNonPlant ? 0 : mlResult.confidence_pct;
+    const isHealthy = isNonPlant ? false : mlResult.is_healthy;
+    const cropDetected = isNonPlant
+      ? 'Non-Plant / Irrelevant Specimen'
+      : mlResult.crop_detected;
+    const diseaseName = isNonPlant
+      ? 'No Crop Foliage Detected'
+      : mlResult.disease_name;
+    const severity: AlertSeverity = isNonPlant ? 'LOW' : ((mlResult.severity as AlertSeverity) || (isHealthy ? 'LOW' : 'HIGH'));
+    const status: 'CONFIRMED' | 'UNCERTAIN' | 'LOW_QUALITY_IMAGE' | 'NON_PLANT_IMAGE' | 'IRRELEVANT_IMAGE' =
+      isNonPlant ? 'NON_PLANT_IMAGE' : (mlResult.status || (confidencePct >= 70 ? 'CONFIRMED' : 'UNCERTAIN'));
 
     return {
       id: randomUUID(),
@@ -141,14 +148,18 @@ export class DiseaseService {
       confidencePct,
       severity,
       status,
+      isPlant: !isNonPlant,
+      warningTitle: mlResult.warning_title || (isNonPlant ? 'Non-Plant / Irrelevant Image Detected' : undefined),
+      warningMessage: mlResult.warning_message || (isNonPlant ? 'The uploaded photograph does not appear to be an agricultural crop or leaf specimen.' : undefined),
+      guidanceTip: mlResult.guidance_tip || (isNonPlant ? 'Please upload a clear photograph of an actual crop leaf, stalk, or affected plant canopy.' : undefined),
       clinicalSymptoms: mlResult.clinical_symptoms || [],
-      organicTreatments: mlResult.organic_treatments || [],
-      chemicalControls: mlResult.chemical_controls || [],
+      organicTreatments: isNonPlant ? [] : (mlResult.organic_treatments || []),
+      chemicalControls: isNonPlant ? [] : (mlResult.chemical_controls || []),
       preventionTips: mlResult.prevention_tips || [],
       disclaimer: mlResult.disclaimer ||
         'AI agronomic recommendation powered by HuggingFace leaf analysis. Always cross-verify with your local Krishi Vigyan Kendra (KVK) or extension officer before mass chemical application.',
       topCandidates: mlResult.top_candidates || [],
-      modelSource: mlResult.model_source || 'HuggingFace: gianlab/swin-tiny-patch4-window7-224-finetuned-plantdisease',
+      modelSource: mlResult.model_source || 'HuggingFace: openai/clip-vit-base-patch32',
       createdAt: new Date().toISOString()
     };
   }

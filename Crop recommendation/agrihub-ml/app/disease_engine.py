@@ -1,9 +1,11 @@
+import numpy as np
 import os
 import io
 import json
 import base64
 import re
 from typing import Dict, Any, List, Optional, Tuple
+from pathlib import Path
 import torch
 from PIL import Image
 from transformers import (
@@ -27,6 +29,8 @@ CROP_FOLDER_MAP = {
     "oryza sativa": "Rice",
     "maize": "Maize",
     "corn": "Maize",
+    "maka": "Maize",
+    "makka": "Maize",
     "zea mays": "Maize",
     "potato": "Potato",
     "solanum tuberosum": "Potato",
@@ -99,8 +103,8 @@ CROP_FOLDER_MAP = {
 CROP_DISPLAY_NAMES = {
     "Soybean": "Soybean (Glycine max)",
     "Tomato": "Tomato (Solanum lycopersicum)",
-    "Rice": "Rice (Oryza sativa)",
-    "Maize": "Maize / Corn (Zea mays)",
+    "Rice": "Rice / Paddy (Oryza sativa)",
+    "Maize": "Maize / Corn / मका (Zea mays)",
     "Potato": "Potato (Solanum tuberosum)",
     "Sugarcane": "Sugarcane (Saccharum officinarum)",
     "Grape": "Grape (Vitis vinifera)",
@@ -163,7 +167,6 @@ def load_hf_model(model_id: str) -> Tuple[Any, Any]:
             ) from local_err
         processor = proc_cls.from_pretrained(model_id, local_files_only=False)
         model = mod_cls.from_pretrained(model_id, local_files_only=False)
-
     model.eval()
     _MODEL_CACHE[model_id] = (processor, model)
     return processor, model
@@ -515,6 +518,54 @@ AGRONOMIC_KNOWLEDGE: Dict[str, Dict[str, Any]] = {
             "Destroy volunteer maize plants and alternative weed hosts like Oxalis"
         ]
     },
+    "Maize_Northern_leaf_blight": {
+        "disease_name": "Northern Corn Leaf Blight / Turcicum (Exserohilum turcicum)",
+        "severity": "HIGH",
+        "symptoms": [
+            "Long elliptical, cigar-shaped grayish-green to tan necrotic lesions (3 to 15 cm long) extending parallel to leaf veins",
+            "Lesions coalesce rapidly on lower and middle leaves, leading to extensive foliage firing and premature drying",
+            "Under humid overcast conditions, dark olive-black fungal sporulation appears in lesion centers"
+        ],
+        "organic_treatments": [
+            "Foliar bio-control spray of Trichoderma harzianum or Pseudomonas fluorescens @ 5g/L",
+            "Neem Seed Kernel Extract (NSKE 5%) or 10,000 ppm cold-pressed Neem Oil @ 3ml/L",
+            "Soil application of Trichoderma-enriched organic farmyard manure (FYM) @ 250 kg/acre"
+        ],
+        "chemical_controls": [
+            "Azoxystrobin 18.2% + Difenoconazole 11.4% SC (Amistar Top) @ 1ml/L water (protective & curative)",
+            "Mancozeb 75% WP (Indofil M-45) @ 2.5g/L water at first appearance of cigar lesions",
+            "Pyraclostrobin 20% WG @ 1g/L water with a 15-day pre-harvest interval"
+        ],
+        "prevention_tips": [
+            "Rotate crops for at least 1-2 years with non-graminaceous crops (Soybean, Chickpea, or Groundnut)",
+            "Adopt deep summer plowing to bury infected crop residue and destroy overwintering fungal mycelium",
+            "Select certified blight-tolerant hybrid maize cultivars (e.g. Pioneer 3396, DKC 9108, PAC 740)"
+        ]
+    },
+    "Maize_Gray_leaf_spot": {
+        "disease_name": "Gray Leaf Spot (Cercospora zeae-maydis)",
+        "severity": "HIGH",
+        "symptoms": [
+            "Small rectangular, tan to gray lesions strictly restricted between leaf veins",
+            "Lesions expand linearly into long rectangular blocks that turn grayish brown",
+            "Severe canopy blight resulting in premature stalk lodging and reduced grain fill"
+        ],
+        "organic_treatments": [
+            "Foliar bio-agent application of Bacillus subtilis @ 5ml/L water",
+            "Panchagavya (3%) foliar spray to boost systemic foliar vigor",
+            "Prompt removal and deep burial of heavily blighted lower leaves"
+        ],
+        "chemical_controls": [
+            "Azoxystrobin 23% SC @ 1ml/L water",
+            "Propiconazole 25% EC (Tilt) @ 1ml/L water",
+            "Chlorothalonil 75% WP @ 2g/L preventive spray"
+        ],
+        "prevention_tips": [
+            "Ensure 60cm row spacing to facilitate canopy ventilation and quick dew drying",
+            "Avoid planting continuous maize in zero-till fields with heavy crop stubble",
+            "Apply balanced potassium (K) nutrition to enhance leaf tissue toughness"
+        ]
+    },
     # Potato
     "Potato_Late_blight": {
         "disease_name": "Late Blight (Phytophthora infestans)",
@@ -853,6 +904,7 @@ def diagnose_leaf(
     is_leaf, plant_prob = is_plant_leaf_image(img)
     if not is_leaf:
         return {
+            "is_plant": False,
             "crop_detected": "Unrecognized / Non-Plant Image",
             "crop_key": "Unknown",
             "detector_confidence_pct": plant_prob,
@@ -860,18 +912,17 @@ def diagnose_leaf(
             "raw_prediction": "Non_Plant_Image",
             "is_healthy": False,
             "confidence_pct": plant_prob,
-            "status": "LOW_QUALITY_IMAGE",
+            "status": "NON_PLANT_IMAGE",
             "severity": "LOW",
             "top_candidates": [],
+            "warning_title": "Non-Plant / Irrelevant Image Detected",
+            "warning_message": "The uploaded photograph does not appear to be an agricultural crop or leaf specimen.",
+            "guidance_tip": "Please upload a well-lit, close-up photo of an actual crop leaf.",
             "clinical_symptoms": [
                 "The uploaded image does not appear to contain a clear plant leaf."
             ],
-            "organic_treatments": [
-                "Please upload a well-lit, close-up photo of a crop leaf."
-            ],
-            "chemical_controls": [
-                "No treatment recommended until a valid leaf specimen is confirmed."
-            ],
+            "organic_treatments": [],
+            "chemical_controls": [],
             "prevention_tips": [
                 "Ensure the leaf fills most of the frame and is in sharp focus."
             ],
