@@ -1,16 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { TrendingUp, Truck, Store, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+
+const DEFAULT_CROPS = [
+  'Soybean', 'Cotton', 'Sugarcane', 'Wheat', 'Maize',
+  'Rice', 'Onion', 'Tomato', 'Potato', 'Chickpea',
+  'Bajra', 'Sorghum', 'Pomegranate', 'Grape'
+];
 
 export const MarketPage: React.FC = () => {
+  const { primaryFarm } = useAuth();
+  const initialCrop = primaryFarm?.cropAllocations?.[0]?.cropName || 'Soybean';
+  const [selectedCrop, setSelectedCrop] = useState<string>(initialCrop);
+  const [availableCrops, setAvailableCrops] = useState<string[]>(DEFAULT_CROPS);
   const [decision, setDecision] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.getMarketCrops()
+      .then((crops) => { if (Array.isArray(crops) && crops.length > 0) setAvailableCrops(crops); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     async function loadMarket() {
       try {
         setLoading(true);
-        const data = await api.getMarketDecision('Soybean');
+        const data = await api.getMarketDecision(
+          selectedCrop,
+          primaryFarm?.latitude,
+          primaryFarm?.longitude
+        );
         setDecision(data);
       } catch (err) {
         console.error('Error loading market decision:', err);
@@ -19,15 +40,44 @@ export const MarketPage: React.FC = () => {
       }
     }
     loadMarket();
-  }, []);
+  }, [selectedCrop, primaryFarm?.latitude, primaryFarm?.longitude]);
 
   return (
     <div style={{ maxWidth: '1600px', margin: '0 auto', padding: '28px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>Mandi Price Intelligence & Sell/Hold Optimization</h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-          Real-time APMC mandi modal prices, time-series forecasting, and freight-optimized net profit rankings.
-        </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+        <div>
+          <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>Mandi Price Intelligence & Sell/Hold Optimization</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+            APMC mandi modal prices, 7-day outlook, and freight-optimized net profit rankings for <strong style={{ color: '#34d399' }}>{selectedCrop}</strong>.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <label htmlFor="market-crop-select" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            Select Crop:
+          </label>
+          <select
+            id="market-crop-select"
+            value={selectedCrop}
+            onChange={(e) => setSelectedCrop(e.target.value)}
+            style={{
+              padding: '10px 14px',
+              borderRadius: '10px',
+              background: 'rgba(15, 23, 42, 0.8)',
+              border: '1px solid var(--border-subtle)',
+              color: '#f8fafc',
+              fontSize: '0.92rem',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            {availableCrops.map((crop) => (
+              <option key={crop} value={crop}>
+                {crop}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {loading ? (
@@ -53,14 +103,14 @@ export const MarketPage: React.FC = () => {
                 </div>
                 <div>
                   <span style={{ fontSize: '0.78rem', color: '#fbbf24', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Strategic Sell/Hold Recommendation
+                    Strategic Sell/Hold Recommendation — {decision?.cropName || selectedCrop}
                   </span>
                   <h3 style={{ fontSize: '1.4rem', fontWeight: 800 }}>
                     Strategy: {decision?.action.replace('_', ' ')}
                   </h3>
                 </div>
               </div>
-              <span className="badge badge-warning">RISING 7-DAY OUTLOOK</span>
+              <span className="badge badge-warning">{decision?.priceTrend || 'RISING'} 7-DAY OUTLOOK</span>
             </div>
 
             <p style={{ fontSize: '0.96rem', color: 'var(--text-heading)', lineHeight: 1.5, marginBottom: '16px' }}>
@@ -89,7 +139,7 @@ export const MarketPage: React.FC = () => {
               Nearby APMC Mandi Comparison & Logistics Deductions
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px' }}>
-              Shows raw APMC modal prices versus actual in-hand profit after subtracting freight costs (based on ₹3.20/km per quintal from your Uruli Kanchan farm).
+              Shows raw APMC modal prices for <strong>{decision?.cropName || selectedCrop}</strong> versus actual in-hand profit after subtracting freight costs (based on ₹3.20/km per quintal from {primaryFarm?.name || 'your farm'}).
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '18px' }}>

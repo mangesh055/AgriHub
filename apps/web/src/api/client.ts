@@ -152,12 +152,19 @@ export const api = {
     apiRequest<any[]>(`/crops/${cropCycleId}/diagnoses`),
 
   // Market & Mandis
+  getMarketCrops: () => apiRequest<string[]>('/market/crops'),
   getMandiPrices: (crop: string = 'Soybean') =>
-    apiRequest<any[]>(`/market/prices?crop=${crop}`),
+    apiRequest<any[]>(`/market/prices?crop=${encodeURIComponent(crop)}`),
   getMandiComparison: (crop: string = 'Soybean', quantity: number = 45) =>
-    apiRequest<any[]>(`/market/comparison?crop=${crop}&quantity=${quantity}`),
-  getMarketDecision: (crop: string = 'Soybean') =>
-    apiRequest<any>(`/market/decision-support?crop=${crop}`),
+    apiRequest<any[]>(`/market/comparison?crop=${encodeURIComponent(crop)}&quantity=${quantity}`),
+  getMarketDecision: (crop: string = 'Soybean', lat?: number, lng?: number) => {
+    const params = new URLSearchParams({ crop });
+    if (lat !== undefined && lng !== undefined) {
+      params.set('lat', String(lat));
+      params.set('lng', String(lng));
+    }
+    return apiRequest<any>(`/market/decision-support?${params.toString()}`);
+  },
 
   // Expenses & Profit
   getExpenses: (farmId: string) => apiRequest<any[]>(`/farms/${farmId}/expenses`),
