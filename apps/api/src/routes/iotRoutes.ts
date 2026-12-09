@@ -72,17 +72,19 @@ iotRouter.get('/history', (req: Request, res: Response) => {
 });
 
 // Smart Irrigation Decision
-iotRouter.get('/irrigation-recommendation', (req: Request, res: Response) => {
+iotRouter.get('/irrigation-recommendation', async (req: Request, res: Response) => {
   const farmId = req.query.farmId as string;
   if (!farmId || farmId === 'undefined' || farmId === 'null') {
     return res.json(null);
   }
-  const farm = store.farms.get(farmId);
-  const cycles = store.cropCycles.get(farmId) || [];
+  const [farms, cycles, latest] = await Promise.all([
+    db.getFarms(),
+    db.getCropCycles(farmId),
+    db.getLatestTelemetry(farmId)
+  ]);
+  const farm = farms.find((f) => f.id === farmId) || store.farms.get(farmId);
   const activeCycle = cycles.find((c) => c.status === 'ACTIVE') || cycles[0];
 
-  const list = store.telemetry.get(farmId) || [];
-  const latest = list[list.length - 1];
   const soilMoisture = latest ? latest.soilMoisturePct : 34;
 
   const forecast = WeatherService.getForecast(farm?.latitude || 18.4875, farm?.longitude || 74.1332);
