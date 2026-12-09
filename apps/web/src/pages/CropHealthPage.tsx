@@ -178,7 +178,7 @@ export const CropHealthPage: React.FC = () => {
       loadDiagnosesHistory();
     } catch (err: any) {
       console.error('Error running disease detection:', err);
-      const serverMsg = err?.response?.data?.error;
+      const serverMsg = err?.message || err?.response?.data?.error;
       alert(serverMsg || 'Diagnostic inference failed. Ensure ML service or Python environment is running.');
     } finally {
       setAnalyzing(false);

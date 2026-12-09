@@ -284,6 +284,7 @@ export class DiseaseService {
     crop: string = 'auto'
   ): Promise<DiseaseDetectionResult & { topCandidates?: any[]; modelSource?: string }> {
     let mlResult: any = null;
+    let lastFailureReason = '';
 
     // 1. Try FastAPI microservice via HTTP (if configured or running locally)
     if (ML_SERVICE_URL) {
@@ -307,8 +308,11 @@ export class DiseaseService {
 
         if (res.ok) {
           mlResult = await res.json();
+        } else {
+          lastFailureReason = `ML_SERVICE_URL returned HTTP ${res.status}`;
         }
-      } catch (err) {
+      } catch (err: any) {
+        lastFailureReason = err?.message || `ML HTTP service unreachable at ${ML_SERVICE_URL}`;
         console.warn(`[DiseaseService] ML HTTP service unreachable at ${ML_SERVICE_URL}.`);
       }
     }
@@ -317,7 +321,8 @@ export class DiseaseService {
     if (!mlResult && imageBase64) {
       try {
         mlResult = await diagnoseWithHuggingFaceApi(imageBase64, crop);
-      } catch (hfErr) {
+      } catch (hfErr: any) {
+        lastFailureReason = hfErr?.message || 'Hugging Face Inference API call failed';
         console.error('[DiseaseService] Hugging Face Inference API failed:', hfErr);
       }
     }
@@ -369,9 +374,10 @@ export class DiseaseService {
     // 4. Fail explicitly instead of returning a silent hardcoded diagnosis
     if (!mlResult) {
       const hint = process.env.VERCEL
-        ? 'Set HF_TOKEN (Hugging Face API token) or ML_SERVICE_URL in Vercel Environment Variables.'
+        ? 'Set HF_TOKEN (Hugging Face API token) or ML_SERVICE_URL in Vercel Environment Variables and redeploy.'
         : 'Start services/ml/main.py on port 8000, or set HF_TOKEN in .env.';
-      throw new Error(`Crop disease ML inference service is unavailable. ${hint}`);
+      const detail = lastFailureReason ? ` (${lastFailureReason})` : '';
+      throw new Error(`Crop disease ML inference service is unavailable${detail}. ${hint}`);
     }
 
     const isPlant = mlResult.is_plant !== false;
