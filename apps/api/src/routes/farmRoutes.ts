@@ -14,10 +14,7 @@ export const farmRouter = Router();
 // 1. Farms
 farmRouter.get('/', async (req: Request, res: Response) => {
   const farmerId = req.user?.role === 'ADMIN' ? undefined : req.user?.farmerId;
-  let allFarms = await db.getFarms(farmerId);
-  if (!allFarms || allFarms.length === 0) {
-    allFarms = await db.getFarms();
-  }
+  const allFarms = await db.getFarms(farmerId);
   return res.json(allFarms);
 });
 
@@ -252,7 +249,7 @@ farmRouter.post('/:farmId/expenses', async (req: Request, res: Response) => {
   return res.status(201).json(created);
 });
 
-farmRouter.get('/:farmId/profit-summary', (req: Request, res: Response) => {
-  const summary = ProfitService.calculate(req.params.farmId);
+farmRouter.get('/:farmId/profit-summary', async (req: Request, res: Response) => {
+  const summary = await ProfitService.calculate(req.params.farmId);
   return res.json(summary);
 });

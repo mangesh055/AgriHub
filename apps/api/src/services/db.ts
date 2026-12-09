@@ -88,7 +88,7 @@ export const db = {
       const { data, error } = await query;
       if (error) {
         console.error('❌ Supabase getFarms error:', error.message);
-      } else if (data && data.length > 0) {
+      } else if (data) {
         return data.map((f) => {
           const locMeta = f.boundary_geojson?.locationMeta || {};
           const splitWater = f.irrigation_source ? f.irrigation_source.split(',').map((s: string) => s.trim()) : ['CANAL', 'DRIP'];
@@ -117,45 +117,11 @@ export const db = {
             updatedAt: f.updated_at
           };
         });
-      } else if (farmerId) {
-        // Fallback: If no farms found specifically for this farmer_id, query all farms
-        const { data: allSupabaseFarms } = await supabase.from('farms').select('*');
-        if (allSupabaseFarms && allSupabaseFarms.length > 0) {
-          return allSupabaseFarms.map((f) => {
-            const locMeta = f.boundary_geojson?.locationMeta || {};
-            const splitWater = f.irrigation_source ? f.irrigation_source.split(',').map((s: string) => s.trim()) : ['CANAL', 'DRIP'];
-            return {
-              id: f.id,
-              farmerId: f.farmer_id,
-              name: f.name,
-              areaAcres: Number(f.area_acres),
-              irrigationSource: f.irrigation_source,
-              waterSources: locMeta.waterSources || splitWater,
-              latitude: Number(f.latitude),
-              longitude: Number(f.longitude),
-              village: locMeta.village || f.village || '',
-              taluka: locMeta.taluka || f.taluka || '',
-              district: locMeta.district || f.district || '',
-              state: locMeta.state || f.state || 'Maharashtra',
-              locationName: locMeta.locationName || f.location_name || '',
-              boundaryGeoJson: f.boundary_geojson,
-              cropAllocations: locMeta.cropAllocations || f.crop_allocations || [],
-              ownershipType: locMeta.ownershipType || f.ownership_type || 'INDIVIDUAL',
-              gatNumber: locMeta.gatNumber || f.gat_number || '',
-              coOwners: locMeta.coOwners || f.co_owners || [],
-              splitOrientation: locMeta.splitOrientation || (f as any).split_orientation || 'auto',
-              notes: f.notes,
-              createdAt: f.created_at,
-              updatedAt: f.updated_at
-            };
-          });
-        }
       }
     }
     const all = Array.from(store.farms.values());
     if (farmerId) {
-      const filtered = all.filter((f) => f.farmerId === farmerId);
-      if (filtered.length > 0) return filtered;
+      return all.filter((f) => f.farmerId === farmerId);
     }
     return all;
   },

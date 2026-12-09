@@ -1,12 +1,19 @@
-import { ProfitSummary, ExpenseCategory } from '@agrihub/contracts';
+import { ProfitSummary } from '@agrihub/contracts';
 import { store } from './storage.js';
+import { db } from './db.js';
 import { MarketService } from './marketService.js';
 
 export class ProfitService {
-  public static calculate(farmId: string): ProfitSummary {
-    const expenses = store.expenses.get(farmId) || [];
-    const farm = store.farms.get(farmId);
-    const activeCycles = store.cropCycles.get(farmId) || [];
+  public static async calculate(
+    farmId: string
+  ): Promise<ProfitSummary & { areaAcres: number; activeCategoriesCount: number; cropName: string }> {
+    const [expenses, allFarms, activeCycles] = await Promise.all([
+      db.getExpenses(farmId),
+      db.getFarms(),
+      db.getCropCycles(farmId)
+    ]);
+
+    const farm = allFarms.find((f) => f.id === farmId) || store.farms.get(farmId);
     const activeCycle = activeCycles.find((c) => c.status === 'ACTIVE') || activeCycles[0];
 
     let totalExpenses = 0;
@@ -22,17 +29,17 @@ export class ProfitService {
       OTHER: 0
     };
 
-    expenses.forEach((e) => {
-      totalExpenses += e.amount;
-      expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + e.amount;
+    const usedCategories = new Set<string>();
+    expenses.forEach((e: any) => {
+      totalExpenses += Number(e.amount) || 0;
+      expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + (Number(e.amount) || 0);
+      if (Number(e.amount) > 0) usedCategories.add(e.category);
     });
 
-    // Agronomic Yield model: Average 11.5 quintals / acre for Soybean on Black Cotton
-    const area = farm?.areaAcres || 4.5;
-    const estimatedYieldQuintals = Math.round(area * 11.5);
+    const area = Number(farm?.areaAcres) || 0;
+    const estimatedYieldQuintals = area > 0 ? Math.round(area * 11.5) : 0;
 
-    // Revenue calculation based on best net mandi price
-    const cropName = activeCycle?.cropName || 'Soybean';
+    const cropName = activeCycle?.cropName || (farm?.cropAllocations?.[0]?.cropName) || 'Soybean';
     const comparisons = MarketService.getMandiComparison(cropName);
     const bestPrice = comparisons.find((c) => c.isRecommended)?.netRealizedPricePerQuintal || 4980;
 
@@ -46,7 +53,10 @@ export class ProfitService {
       estimatedYieldQuintals,
       estimatedRevenue,
       netProfitProjected,
-      roiPercentage
+      roiPercentage,
+      areaAcres: area,
+      activeCategoriesCount: usedCategories.size,
+      cropName
     };
   }
 }

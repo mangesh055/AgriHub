@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Coins, Plus, DollarSign, PieChart, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Coins, Plus, DollarSign, PieChart, TrendingUp, ArrowUpRight, Sprout } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 
 export const EconomicsPage: React.FC = () => {
+  const { primaryFarm, hasFarm } = useAuth();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [profit, setProfit] = useState<any>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -11,12 +14,20 @@ export const EconomicsPage: React.FC = () => {
   const [newNotes, setNewNotes] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const activeFarmId = primaryFarm?.id || null;
+
   async function loadData() {
+    if (!activeFarmId) {
+      setExpenses([]);
+      setProfit(null);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const [exp, prof] = await Promise.all([
-        api.getExpenses('33333333-3333-3333-3333-333333333333'),
-        api.getProfitSummary('33333333-3333-3333-3333-333333333333')
+        api.getExpenses(activeFarmId),
+        api.getProfitSummary(activeFarmId)
       ]);
       setExpenses(exp);
       setProfit(prof);
@@ -29,13 +40,13 @@ export const EconomicsPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [activeFarmId]);
 
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
-    if (!newAmount) return;
+    if (!newAmount || !activeFarmId) return;
     try {
-      await api.addExpense('33333333-3333-3333-3333-333333333333', {
+      await api.addExpense(activeFarmId, {
         category: newCategory,
         amount: parseFloat(newAmount),
         notes: newNotes,
@@ -48,6 +59,26 @@ export const EconomicsPage: React.FC = () => {
     } catch (err) {
       console.error('Error adding expense:', err);
     }
+  }
+
+  if (!loading && !activeFarmId) {
+    return (
+      <div style={{ maxWidth: '900px', margin: '48px auto', padding: '28px' }}>
+        <div className="glass-panel" style={{ padding: '40px', textAlign: 'center' }}>
+          <Sprout size={42} color="#34d399" style={{ margin: '0 auto 14px' }} />
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px' }}>
+            Register Your Farm to Track Profit & Costs
+          </h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '20px' }}>
+            You have not registered a farm yet. Add your farm holding first to log expenses and view dynamic revenue projections.
+          </p>
+          <Link to="/farms/new" className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+            <Plus size={18} />
+            <span>Register Your Farm</span>
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -74,7 +105,9 @@ export const EconomicsPage: React.FC = () => {
           <div style={{ fontSize: '2.4rem', fontWeight: 800, color: '#f87171', margin: '4px 0' }}>
             ₹{profit?.totalExpenses?.toLocaleString('en-IN') ?? 0}
           </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>4 Expense Categories Logged</span>
+          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            {profit?.activeCategoriesCount ?? 0} Expense Categories Logged
+          </span>
         </div>
 
         <div className="glass-panel" style={{ padding: '22px' }}>
@@ -85,7 +118,7 @@ export const EconomicsPage: React.FC = () => {
             ₹{profit?.estimatedRevenue?.toLocaleString('en-IN') ?? 0}
           </div>
           <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            Est. Yield: {profit?.estimatedYieldQuintals} Quintals (4.5 Ac)
+            Est. Yield: {profit?.estimatedYieldQuintals ?? 0} Quintals ({profit?.areaAcres ?? primaryFarm?.areaAcres ?? 0} Ac)
           </span>
         </div>
 

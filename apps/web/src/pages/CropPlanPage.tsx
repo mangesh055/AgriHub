@@ -46,9 +46,15 @@ export const CropPlanPage: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const activeFarmId = primaryFarm?.id || '33333333-3333-3333-3333-333333333333';
+  const activeFarmId = primaryFarm?.id || null;
 
   async function loadData() {
+    if (!activeFarmId) {
+      setRecommendations(null);
+      setCropCycles([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const [recs, cycles] = await Promise.all([
@@ -126,7 +132,10 @@ export const CropPlanPage: React.FC = () => {
 
   const handleConfirmInitiate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCrop) return;
+    if (!selectedCrop || !activeFarmId) {
+      if (!activeFarmId) setShowFarmModal(true);
+      return;
+    }
 
     try {
       setSubmitting(true);
