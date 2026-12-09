@@ -110,7 +110,12 @@ export const MarketPage: React.FC = () => {
                   </h3>
                 </div>
               </div>
-              <span className="badge badge-warning">{decision?.priceTrend || 'RISING'} 7-DAY OUTLOOK</span>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className={decision?.isLive ? 'badge badge-success' : 'badge badge-info'}>
+                  {decision?.dataSource || 'AgriHub Regional Baseline'}
+                </span>
+                <span className="badge badge-warning">{decision?.priceTrend || 'RISING'} 7-DAY OUTLOOK</span>
+              </div>
             </div>
 
             <p style={{ fontSize: '0.96rem', color: 'var(--text-heading)', lineHeight: 1.5, marginBottom: '16px' }}>

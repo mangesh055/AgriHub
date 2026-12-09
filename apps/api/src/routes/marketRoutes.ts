@@ -7,25 +7,28 @@ marketRouter.get('/crops', (_req: Request, res: Response) => {
   return res.json(MarketService.getSupportedCrops());
 });
 
-marketRouter.get('/prices', (req: Request, res: Response) => {
+marketRouter.get('/prices', async (req: Request, res: Response) => {
   const crop = (req.query.crop as string) || 'Soybean';
-  const prices = MarketService.getMandiPrices(crop);
-  return res.json(prices);
+  const state = (req.query.state as string) || 'Maharashtra';
+  const { records } = await MarketService.fetchAgmarknetPrices(crop, state);
+  return res.json(records);
 });
 
-marketRouter.get('/comparison', (req: Request, res: Response) => {
+marketRouter.get('/comparison', async (req: Request, res: Response) => {
   const crop = (req.query.crop as string) || 'Soybean';
   const quantity = Number(req.query.quantity || 45);
   const lat = req.query.lat ? Number(req.query.lat) : undefined;
   const lng = req.query.lng ? Number(req.query.lng) : undefined;
-  const comparisons = MarketService.getMandiComparison(crop, quantity, lat, lng);
+  const state = (req.query.state as string) || 'Maharashtra';
+  const { comparisons } = await MarketService.getMandiComparisonLive(crop, quantity, lat, lng, state);
   return res.json(comparisons);
 });
 
-marketRouter.get('/decision-support', (req: Request, res: Response) => {
+marketRouter.get('/decision-support', async (req: Request, res: Response) => {
   const crop = (req.query.crop as string) || 'Soybean';
   const lat = req.query.lat ? Number(req.query.lat) : undefined;
   const lng = req.query.lng ? Number(req.query.lng) : undefined;
-  const support = MarketService.getDecisionSupport(crop, lat, lng);
+  const state = (req.query.state as string) || 'Maharashtra';
+  const support = await MarketService.getDecisionSupportLive(crop, lat, lng, state);
   return res.json(support);
 });
